@@ -1,0 +1,404 @@
+======= DECLARATION ============
+
+#include <stdio.h>
+#include <string.h>
+
+#include <LiquidCrystal.h>
+LiquidCrystal lcd(2, 3, 4, 5, 6, 7);
+
+
+int tx1 = 27;
+int rx1 = 28;
+
+int tx2 = 11;
+int rx2 = 12;
+
+int m1a       = 14;
+int m1b       = 15;
+int buzzer    = 26;
+
+int enrol_sw  = 19;
+int identi_sw = 16;
+
+int swi       = 23;
+int swe       = 24;
+int swd       = 25;
+
+======== FUNCTION SETUP ==========
+
+void setup() 
+{  
+  pinMode(m1a, OUTPUT);pinMode(m1b, OUTPUT);
+  pinMode(buzzer, OUTPUT);
+  pinMode(enrol_sw, INPUT_PULLUP);
+  pinMode(identi_sw, INPUT_PULLUP);
+  pinMode(swi, INPUT_PULLUP);
+  pinMode(swe, INPUT_PULLUP);
+  pinMode(swd, INPUT_PULLUP);
+  
+  digitalWrite(buzzer, LOW);
+  digitalWrite(m1a, LOW);digitalWrite(m1b, LOW);
+  
+  Serial1.setRX(rx1);
+  Serial1.setTX(tx1);
+  Serial1.begin(9600);
+
+  Serial2.setRX(rx2);
+  Serial2.setTX(tx2);
+  Serial2.begin(57600);
+
+  lcd.begin(16,2);
+  lcd.clear();       lcd.print(" IOT PDA System");
+    delay(1000);
+    
+  digitalWrite(shifter, LOW);
+  delay(1000);
+  wifiinit();
+    delay(2500);
+  
+     delay(1500);     
+  lcd.clear();  
+   
+  serialFlush();   
+
+} 
+
+=========== LOGIC ==========
+
+void loop()
+{ 
+  mn:
+       
+  lcd.clear();lcd.print("Put Finger.....");
+  
+if(digitalRead(enrol_sw) == LOW)
+{
+  
+  lcd.clear();lcd.setCursor(0, 0);lcd.print("ENROLLING..");
+  if(fpenroll(eid) == -1)
+  {
+   
+    err=0;
+    lcd.clear();lcd.setCursor(0, 0);lcd.print("ENROLL FAILED");
+  }
+  else
+  
+  {
+    lcd.clear();lcd.setCursor(0, 0);lcd.print("ENROLLED:");lcd.print((int)eid);
+    
+    eid++;
+  }
+ 
+  delay(2000);
+
+}
+
+
+if(digitalRead(swe) == LOW)
+  {delay(400);
+   while(digitalRead(swe) == LOW);
+      lcd.clear();lcd.print("Enter Password");
+       
+       keypad();delay(1500);
+      
+      if(strcmp(pwd,"1234") == 0)    
+        {
+            lcd.clear();lcd.print("Correct Password");
+            pwdv='c';
+        }
+      else
+        {
+            lcd.clear();lcd.print("Wrong Password");  
+            pwdv='w';
+            beep();
+            memset(status_string,'\0',strlen(status_string));
+            strcpy(status_string,"Wrong_Password");
+            upload(status_string);
+        }
+  }
+
+   while(Serial1.available()) 
+        {         
+         char inChar = (char)Serial1.read();
+           inputString += inChar;
+          if(inChar == '#')
+            {
+              stringComplete = true;      
+            }
+        }
+        
+if(stringComplete)
+   {
+    if(inputString == "*security#" || inputString == "*Security#")
+      {
+        if(pwdv == 'c')
+          {pwdv='x';
+            lcd.clear();lcd.print("Correct Voice Cmd");
+            delay(3000);
+            lcd.clear();lcd.print("FP Identifying");
+         
+            idk = fpsearch();
+            if(err == 1)
+              {err=0;
+                lcd.clear();lcd.print("Not Found...");
+                beep();
+                memset(status_string,'\0',strlen(status_string));
+                strcpy(status_string,"FP_Not_Match");
+                upload(status_string);
+              }
+            if(idk >= 0 && idk <= 9)
+              { 
+                lcd.clear();lcd.print("Correct FP ");
+                lcd.setCursor(0,1);lcd.print("Accessed");
+
+                digitalWrite(m1a, HIGH);digitalWrite(m1b, LOW);
+                   delay(400);
+                digitalWrite(m1a, LOW);digitalWrite(m1b, LOW);
+                   delay(3000); 
+                 digitalWrite(m1a, LOW);digitalWrite(m1b, HIGH);
+                   delay(400);
+                digitalWrite(m1a, LOW);digitalWrite(m1b, LOW);  
+              
+                memset(status_string,'\0',strlen(status_string));
+                strcpy(status_string,"Correct_Pwd_FP_Match_Accessed");
+                upload(status_string); 
+              }   
+          }
+      }
+      
+    inputString = "";
+    stringComplete = false;     
+   }
+  
+}
+
+
+//========== SERVER FUNCTIONS============
+
+void upload(const char *s1,const char *s2,const char *s3,const char *s4)
+{
+char readserver(void);
+void clearserver(void);
+int sti=0;
+String inputString = "";         // a string to hold incoming data
+boolean stringComplete = false;  // whether the string is complete
+
+char buff[200],k=0;
+  delay(2000);
+  lcd.setCursor(15, 1);lcd.print("U");
+  myserialFlush();
+  mySerial.println("AT+CIPSTART=4,\"TCP\",\"projectsfactoryserver.in\",80");
+ sprintf(buff,"GET http://projectsfactoryserver.in/storedata.php?name=iot683&s1=%u&s2=%s&s3=%s\r\n\r\n",s1,s2,s3);
+      delay(8000);
+     
+   
+}
+
+char readserver(void)
+{
+  char t;
+  delay(2000);
+  lcd.setCursor(15, 1);lcd.print("R");
+  myserialFlush();
+  mySerial.println("AT+CIPSTART=4,\"TCP\",\"projectsfactoryserver.in\",80");
+
+
+
+      delay(8000);
+      memset(buff,0,strlen(buff));
+      sprintf(buff,"GET http://projectsfactoryserver.in/last.php?name=iot4L\r\n\r\n");
+      myserialFlush();
+      sprintf(bf2,"AT+CIPSEND=4,%u",strlen(buff));
+      mySerial.println(bf2);
+      
+         delay(5000);
+          
+          
+         
+}
+
+void clearserver(void)
+{
+  delay(2000);
+  lcd.setCursor(15, 1);lcd.print("C");
+  myserialFlush();
+  mySerial.println("AT+CIPSTART=4,\"TCP\",\"projectsfactoryserver.in\",80");
+
+  //sprintf(buff,"GET http://projectsfactoryserver.in/storedata.php?name=iot1&s10=0\r\n\r\n");
+      delay(8000);
+      memset(buff,0,strlen(buff));
+      sprintf(buff,"GET http://projectsfactoryserver.in/storedata.php?name=iot4&s10=0\r\n\r\n");
+     
+}
+
+//========== WIFI INITIALIZE FUNCTION==========
+
+void wifiinit()
+{
+
+const char* ssid = "iotserver";
+const char* password = "iotserver123";
+ char ret;  
+  st:
+  mySerial.println("ATE0");
+  ret  = check((char*)"OK",50);
+  mySerial.println("AT");
+  ret  = check((char*)"OK",50);
+  if(ret != 0)
+  {
+    delay(1000);
+   goto st; 
+  }
+  
+     lcd.clear();lcd.setCursor(0, 0);lcd.print("CONNECTING");  
+  mySerial.println("AT+CWMODE=1");
+   ret  = check((char*)"OK",50);
+ cagain:
+    
+  myserialFlush();
+  mySerial.print("AT+CWJAP=\"");
+  mySerial.print(ssid);
+  mySerial.print("\",\"");
+  mySerial.print(password);
+  mySerial.println("\"");
+  if(check((char*)"OK",300))goto cagain;    
+  mySerial.println("AT+CIPMUX=1");
+  delay(1000);
+ 
+
+  lcd.clear();lcd.setCursor(0, 0);lcd.print("WIFI READY"); 
+}
+
+
+========== FINGERPRINT ============
+char res[130];
+int fpenroll(char);
+int fpsearch();
+int idk = 0,eid=0;
+int err =0;
+
+unsigned char enroll[12]={0xEF,0X01,0XFF,0XFF,0XFF,0XFF,0X01,0X00,0X03,0X01,0X00,0X05};   // ok
+unsigned char generate_ch[13]={0xEF,0X01,0XFF,0XFF,0XFF,0XFF,0X01,0X00,0X04,0x02,0X01,0X00,0X08};   //ok
+unsigned char generate_ch1[13]={0xEF,0X01,0XFF,0XFF,0XFF,0XFF,0X01,0X00,0X04,0x02,0X02,0X00,0X09};  //ok
+unsigned char un_cmd[12]={0xef,0x01,0xff,0xff,0xff,0xff, 0x01,0x00,0x03,0x05,0x00,0x09 };
+unsigned char store[12]={0xEF,0X01,0XFF,0XFF,0XFF,0XFF,0X01,0X00,0X06,0X06,0X02,0x00};     //ok
+unsigned char identify[17]={0xef,0x01,0xff,0xff,0xff,0xff,0x01,0x00,0x08,0x1b,0x01,0x00,0x00,0x01,0x01,0x00,0x27};                                                                       
+
+char rcv;
+
+char pwdv='x';
+char status_string[80];
+
+int ct=0;
+char dummy=0x0f;
+
+int fpenroll(char id)
+{
+  myserialFlush();
+  //enroll buffer send 12 bytes
+  for(int i =0;i<12;i++)
+      Serial2.write(enroll[i]);
+  res[9] = 1;//
+  delay(1000);//wait some time to get replay from r305
+  while(Serial2.available()){res[ct] = Serial2.read();ct++;}ct=0;
+  if(res[9] == 0){}
+  else{err=1;return -1;}
+
+  //generate ch buffer
+  for(int i =0;i<13;i++)
+      Serial2.write(generate_ch[i]);
+  res[9] = 1;
+  delay(1000);//wait some time to get replay from r305
+  while(Serial2.available()){res[ct] = Serial2.read();ct++;}ct=0;
+  if(res[9] == 0){}
+  else{err=2;return -1;}
+
+  //store buffer send 12 bytes
+  for(int i =0;i<12;i++)
+      Serial2.write(store[i]);
+  dummy = 0x0f+id;
+  Serial2.write((uint8_t)id);
+  Serial2.write((uint8_t)0x00);
+  Serial2.write((uint8_t)dummy);
+  res[9] = 1;//
+  delay(1000);//wait some time to get replay from r305
+  while(Serial2.available()){res[ct] = Serial2.read();ct++;}ct=0;
+  if(res[9] == 0){return id;}
+  else{err=6;return -1;}
+}
+
+int fpsearch()
+{
+  ct=0;
+   serialFlush();
+  //enroll buffer send 12 bytes
+  for(int i =0;i<12;i++)
+      Serial2.write(enroll[i]);
+  res[9] = 1;//
+  delay(1000);//wait some time to get replay from r305
+  while(Serial2.available()){res[ct] = Serial2.read();ct++;}ct=0;
+  if(res[9] == 0){}
+  else{err=1;return -1;}
+
+
+   //generate ch buffer
+  for(int i =0;i<13;i++)
+      Serial2.write(generate_ch[i]);
+  res[9] = 1;
+  delay(1000);//wait some time to get replay from r305
+  while(Serial2.available()){res[ct] = Serial2.read();ct++;}ct=0;
+  if(res[9] == 0){}
+  else{err=2;return -1;}
+
+}
+
+
+========== KEYPAD =============
+void keypad()
+{
+char cntt=0;
+  char pd=0,pwd[5]; 
+ while(1)
+        {
+       if(digitalRead(swi) == LOW)
+         {delay(700);
+        while(digitalRead(swi) == LOW);
+             cntt++;
+           if(cntt >= 9)
+             {
+            cntt=9;
+             } 
+
+         //clcd(0xc0+pd);  conv1(cntt);
+         lcd.setCursor(pd,1);convertk(cntt);
+       }
+       if(digitalRead(swd) == LOW)
+         {delay(700);
+        while(digitalRead(swd) == LOW);
+             cntt--;
+           if(cntt <= 0)
+             {
+            cntt=0;
+           }
+         //clcd(0xc0+pd);  conv1(cntt);
+         lcd.setCursor(pd,1);convertk(cntt);
+       }
+
+      if(digitalRead(swe) == LOW)
+         {delay(700);
+        while(digitalRead(swe) == LOW);
+       
+         pwd[pd] = (cntt+48);
+         pd++;      
+          
+       } 
+      } 
+}
+
+
+// =====BUZZER ALERT FUNCTION=========
+
+void beep()
+{
+ digitalWrite(buzzer, LOW);delay(2500);digitalWrite(buzzer, HIGH);  
+}
